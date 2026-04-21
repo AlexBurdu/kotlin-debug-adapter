@@ -75,16 +75,35 @@ class JDILauncher(
 		.let { it.find { it.javaClass.name == "com.sun.tools.jdi.SunCommandLineLauncher" } ?: it.firstOrNull() }
 		?: throw KotlinDAException("Could not find a launching connector (for a new debuggee VM)")
 	
-	private fun sourcesRootsOf(projectRoot: Path): Set<Path> =
-			Files.walk(projectRoot, 2) // root project and submodule
-					.filter { Files.isDirectory(it) }
-					.map { it.resolve("src") }
-					.filter { Files.isDirectory(it) }
-					.flatMap(Files::list) // main, test
-					.filter { Files.isDirectory(it) }
-					.flatMap(Files::list) // kotlin, java
-					.filter { Files.isDirectory(it) }
-					.collect(Collectors.toSet())
+	private fun sourcesRootsOf(projectRoot: Path): Set<Path> {
+		// Standard Gradle layout: projectRoot/**/src/{main,test}/{kotlin,java}
+		val gradleRoots = Files.walk(projectRoot, 2) // root project and submodule
+				.filter { Files.isDirectory(it) }
+				.map { it.resolve("src") }
+				.filter { Files.isDirectory(it) }
+				.flatMap(Files::list) // main, test
+				.filter { Files.isDirectory(it) }
+				.flatMap(Files::list) // kotlin, java
+				.filter { Files.isDirectory(it) }
+				.collect(Collectors.toSet())
+
+		if (gradleRoots.isNotEmpty()) return gradleRoots
+
+		// Fallback for non-Gradle layouts (e.g. Bazel): find kotlin/ and java/ source
+		// directories within the first two levels of the project root.
+		LOG.info("No Gradle source roots found under {}, scanning for kotlin/java dirs", projectRoot)
+		return Files.walk(projectRoot, 2)
+				.filter { Files.isDirectory(it) }
+				.filter {
+					val name = it.fileName.toString()
+					name == "kotlin" || name == "java"
+				}
+				.filter {
+					val s = it.toString()
+					!s.contains("/build/") && !s.contains("/.gradle/") && !s.contains("/.bazel/")
+				}
+				.collect(Collectors.toSet())
+	}
 	
 	private fun formatOptions(config: LaunchConfiguration): String {
 		var options = config.vmArguments

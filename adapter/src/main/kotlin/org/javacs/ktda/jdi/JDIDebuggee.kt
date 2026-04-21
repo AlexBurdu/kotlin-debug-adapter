@@ -106,7 +106,7 @@ class JDIDebuggee(
 				for (name in listOf(className, "$className$*")) { // For local types
 					val request = eventRequestManager
 						.createClassPrepareRequest()
-						.apply { addClassFilter(className) }
+						.apply { addClassFilter(name) }
 
 					breakpointSubscriptions.add(eventBus.subscribe(ClassPrepareEvent::class) {
 						if (it.jdiEvent.request() == request) {
@@ -134,9 +134,21 @@ class JDIDebuggee(
 	/** Tries to set a breakpoint - Will return whether this was successful */
 	private fun setBreakpointAtType(refType: ReferenceType, lineNumber: Long): Boolean {
 		try {
-			val location = refType
-				.locationsOfLine(lineNumber.toInt())
-				?.firstOrNull() ?: return false
+			// Try the exact line first, then search nearby lines (+/-5) for
+			// cases where the compiler maps source lines differently (e.g. Kotlin
+			// coroutine state machines, inline functions).
+			val location = refType.locationsOfLine(lineNumber.toInt())?.firstOrNull()
+				?: run {
+					(1..5).flatMap { delta -> listOf(lineNumber + delta, lineNumber - delta) }
+						.filter { it > 0 }
+						.mapNotNull { refType.locationsOfLine(it.toInt())?.firstOrNull() }
+						.also { if (it.isNotEmpty()) LOG.debug("Shifted breakpoint from line {} to line {} in {}", lineNumber, it.first().lineNumber(), refType.name()) }
+						.firstOrNull()
+				}
+			if (location == null) {
+				LOG.warn("No bytecode location for line {} in {} — breakpoint skipped", lineNumber, refType.name())
+				return false
+			}
 			val request = vm.eventRequestManager()
 				.createBreakpointRequest(location)
 				?.apply {

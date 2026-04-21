@@ -5,6 +5,10 @@ plugins {
     id("com.jaredsburrows.license")
 }
 
+kotlin {
+    jvmToolchain(17)
+}
+
 val debugPort = 8000
 val debugArgs = "-agentlib:jdwp=transport=dt_socket,server=y,address=8000,suspend=n,quiet=y"
 
@@ -23,11 +27,7 @@ dependencies {
 	implementation("org.eclipse.lsp4j:org.eclipse.lsp4j.debug:0.15.0")
 	implementation("org.jetbrains.kotlin:kotlin-stdlib")
 	implementation("org.jetbrains.kotlin:kotlin-reflect")
-	implementation("kotlin-language-server:shared")
-
-    // modules temporarily needed because of shared module import above
-    implementation("org.jetbrains.exposed:exposed-core:0.37.3")
-    implementation("org.jetbrains.exposed:exposed-dao:0.37.3")
+	implementation(files("../libs/shared.jar"))
 
     
 	testImplementation("junit:junit:4.12")

@@ -13,9 +13,3 @@ pluginManagement {
         id("com.jaredsburrows.license") version "0.8.42" apply false
     }
 }
-
-sourceControl {
-    gitRepository(java.net.URI.create("https://github.com/fwcd/kotlin-language-server.git")) {
-        producesModule("kotlin-language-server:shared")
-    }
-}
