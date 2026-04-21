@@ -1,10 +1,12 @@
 package org.javacs.ktda.jdi
 
+import org.javacs.kt.LOG
 import org.javacs.ktda.core.DebuggeeThread
 import org.javacs.ktda.core.stack.StackTrace
 import org.javacs.ktda.util.Subscription
 import org.javacs.ktda.jdi.stack.JDIStackTrace
 import org.javacs.ktda.jdi.JDISessionContext
+import com.sun.jdi.IncompatibleThreadStateException
 import com.sun.jdi.ThreadReference
 import com.sun.jdi.event.Event
 import com.sun.jdi.request.EventRequest
@@ -32,7 +34,12 @@ class JDIThread(
 		return suspends > 0
 	}
 	
-	override fun stackTrace() = JDIStackTrace(threadRef.frames(), context)
+	override fun stackTrace(): StackTrace = try {
+		JDIStackTrace(threadRef.frames(), context)
+	} catch (e: IncompatibleThreadStateException) {
+		LOG.debug("Thread '{}' is not suspended, returning empty stack trace", name)
+		JDIStackTrace(emptyList(), context)
+	}
 	
 	override fun stepOver() = stepLine(StepRequest.STEP_OVER)
 	
