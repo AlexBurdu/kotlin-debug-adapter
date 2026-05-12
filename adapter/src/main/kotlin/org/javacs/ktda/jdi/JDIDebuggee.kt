@@ -146,7 +146,7 @@ class JDIDebuggee(
 						.firstOrNull()
 				}
 			if (location == null) {
-				LOG.warn("No bytecode location for line {} in {} — breakpoint skipped", lineNumber, refType.name())
+				LOG.debug("No bytecode location for line {} in {} — breakpoint skipped", lineNumber, refType.name())
 				return false
 			}
 			val request = vm.eventRequestManager()
@@ -184,16 +184,20 @@ class JDIDebuggee(
             val sourcePath = location.sourcePath()
             val sourceName = location.sourceName()
 
-            sourcesRoots
+            val resolvedPath = sourcesRoots
                 .asSequence()
                 .map { it.resolve(sourcePath) }
                 .orEmpty()
                 .mapNotNull { findValidKtFilePath(it, sourceName) }
                 .firstOrNull()
-                ?.let { Source(
-                    name = sourceName ?: it.fileName.toString(),
-                    filePath = it
-                ) }
+
+            // Always return a Source with at least the name from bytecode metadata.
+            // The DAP client (nvim proxy) can resolve the real path from the name.
+            val name = sourceName ?: resolvedPath?.fileName?.toString() ?: sourcePath
+            Source(
+                name = name,
+                filePath = resolvedPath ?: Paths.get(name)
+            )
         } catch(exception: AbsentInformationException) {
             null
         }

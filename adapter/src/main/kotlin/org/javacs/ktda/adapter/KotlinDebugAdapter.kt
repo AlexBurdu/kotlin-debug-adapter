@@ -398,15 +398,25 @@ class KotlinDebugAdapter(
 	override fun loadedSources(args: LoadedSourcesArguments): CompletableFuture<LoadedSourcesResponse> = notImplementedDAPMethod()
 	
 	override fun evaluate(args: EvaluateArguments): CompletableFuture<EvaluateResponse> = async.compute {
-		val variable = (args.frameId
+		val frame = args.frameId
 			.toLong()
 			.let(converter::toInternalStackFrame)
-				?: throw KotlinDAException("Could not find stack frame with ID ${args.frameId}"))
-			.evaluate(args.expression)
-			?.let(converter::toDAPVariable)
+			?: throw KotlinDAException("Could not find stack frame with ID ${args.frameId}")
+
+		// Catch evaluation-specific KotlinDAExceptions so the user sees the
+		// reason in the eval result (e.g. "Cannot evaluate suspend function")
+		// rather than a generic "unknown" or a DAP error response.
+		val variable = try {
+			frame.evaluate(args.expression)?.let(converter::toDAPVariable)
+		} catch (e: KotlinDAException) {
+			return@compute EvaluateResponse().apply {
+				result = "<${e.message}>"
+				variablesReference = 0
+			}
+		}
 
 		EvaluateResponse().apply {
-			result = variable?.value ?: "unknown"
+			result = variable?.value ?: "<not found in scope>"
 			variablesReference = variable?.variablesReference ?: 0
 		}
 	}

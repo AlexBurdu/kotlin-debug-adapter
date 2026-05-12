@@ -11,7 +11,7 @@ import com.sun.jdi.Type
 
 class JDIVariable(
 	override val name: String,
-	private val jdiValue: Value?,
+	val jdiValue: Value?,
 	jdiType: Type? = null
 ) : VariableTreeNode {
 	override val value: String = jdiValue?.toString() ?: "null" // TODO: Better string representation

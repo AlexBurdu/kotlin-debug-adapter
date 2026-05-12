@@ -27,7 +27,7 @@ dependencies {
 	implementation("org.eclipse.lsp4j:org.eclipse.lsp4j.debug:0.15.0")
 	implementation("org.jetbrains.kotlin:kotlin-stdlib")
 	implementation("org.jetbrains.kotlin:kotlin-reflect")
-	implementation(files("../libs/shared.jar"))
+	// shared module sources inlined into org.javacs.kt package (from fwcd/kotlin-language-server)
 
     
 	testImplementation("junit:junit:4.12")
